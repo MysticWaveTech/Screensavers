@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SpinRing · Esoterim Synth Lab — 100 Animations</title>
+<style>
+:root{--bg:#05060a;--panel:#0b1220;--muted:#7b99b0;--ink:#d8ecff;--accent:#6de0ff}
+*{box-sizing:border-box}html,body{height:100%;margin:0;font-family:Inter,system-ui,Arial;color:var(--ink);background:linear-gradient(180deg,#031018,#07111a)}
+.app{display:grid;grid-template-columns:320px 1fr;gap:12px;height:100vh;padding:12px}
+aside{background:linear-gradient(180deg,#071522,#051017);padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.03);overflow:auto}
+main{display:flex;flex-direction:column;gap:10px}
+.header{display:flex;align-items:center;justify-content:space-between}
+.h1{font-size:16px;font-weight:700}
+.sub{color:var(--muted);font-size:12px}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px;background:rgba(255,255,255,.02);border-radius:10px}
+.controls input[type=range]{width:100%}
+.list{margin-top:10px;display:grid;gap:6px}
+.item{display:flex;gap:8px;align-items:center;padding:8px;border-radius:8px;background:rgba(255,255,255,.015);cursor:pointer;border:1px solid rgba(255,255,255,.02)}
+.item:hover{border-color:rgba(109,224,255,.12)}
+.badge{background:rgba(109,224,255,.08);padding:4px 8px;border-radius:999px;font-size:11px;color:var(--accent)}
+.stage{flex:1;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.03);position:relative;background:radial-gradient(800px 400px at 20% -10%, #07202a, #031018)}
+canvas{width:100%;height:100%;display:block}
+.footer{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;padding-top:6px}
+.btn{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.03);cursor:pointer}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="header"><div><div class="h1">SpinRing · Esoterim Synth Lab</div><div class="sub">100 esoterim animations — echoform, catalytic void logic, echostem, circuit-jack motifs.</div></div><div class="badge">100</div></div>
+    <div class="list" id="animList"></div>
+  </aside>
+  <main>
+    <div class="controls">
+      <div><label>Speed <input id="speed" type="range" min="0.1" max="4" step="0.01" value="1"></label></div>
+      <div><label>Density <input id="density" type="range" min="8" max="1024" step="1" value="128"></label></div>
+      <div><label>Scale <input id="scale" type="range" min="0.2" max="3" step="0.01" value="1"></label></div>
+      <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end"><button id="shuffle" class="btn">Shuffle</button><button id="screenshot" class="btn">Screenshot</button></div>
+    </div>
+    <div class="stage"><canvas id="canvas"></canvas></div>
+    <div class="footer"><div>Esoterim dataset baked: echoform, catalytic void logic, circuit jack, compact shield, predator/disruptor/mimicry motifs.</div><div id="status">ready</div></div>
+  </main>
+</div>
+<script>
+// Single-file lab that auto-generates 100 esoterim-themed animations using parameterized engines.
+const C = document.getElementById('canvas'); const ctx = C.getContext('2d'); const DPR = Math.max(1, devicePixelRatio||1);
+function resize(){ const rect = C.parentElement.getBoundingClientRect(); C.width = Math.floor(rect.width*DPR); C.height = Math.floor(rect.height*DPR); C.style.width = rect.width+'px'; C.style.height = rect.height+'px'; }
+window.addEventListener('resize', resize); resize();
+let t=0; let playing=true; let last=performance.now();
+const speedEl = document.getElementById('speed'), densEl = document.getElementById('density'), scaleEl=document.getElementById('scale');
+let SPEED = parseFloat(speedEl.value), DENS = parseInt(densEl.value), SCALE = parseFloat(scaleEl.value);
+speedEl.oninput = ()=>SPEED=parseFloat(speedEl.value); densEl.oninput=()=>DENS=parseInt(densEl.value); scaleEl.oninput=()=>SCALE=parseFloat(scaleEl.value);
+const shuffleBtn = document.getElementById('shuffle'), screenshotBtn=document.getElementById('screenshot');
+shuffleBtn.onclick = ()=>selectAnim(Math.floor(Math.random()*ANIMS.length));
+screenshotBtn.onclick = ()=>{ const a=document.createElement('a'); a.href = C.toDataURL('image/png'); a.download=(cur?.id||'esoterim')+'.png'; a.click(); };
+
+// --- Esoterim dataset (pulled from your memory): keywords & motifs ---
+const ESOTERIM = {
+  terms: ["echoform","echostem","catalytic void logic","Circuit Jack Method","compact","predator","disruptor","mimicry","photon mass synth","rooting","adaptive settling","field nodes","supra-node","aeon node","no-host energy","memory locus","spiral flow","node-face","chirality","mirror-lock","settling shield","resonant coil","capacitor bypass","reality approximation"]
+};
+
+// --- Parameterized engines ---
+function clear(alpha=0.12){ ctx.save(); ctx.fillStyle=`rgba(2,6,10,${alpha})`; ctx.fillRect(0,0,C.width,C.height); ctx.restore(); }
+function dot(x,y,r=2,alpha=1){ ctx.beginPath(); ctx.arc(x,y,r*DPR,0,Math.PI*2); ctx.fillStyle=`rgba(160,220,255,${alpha})`; ctx.fill(); }
+function line(x1,y1,x2,y2,w=1,alpha=1){ ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineWidth=w*DPR; ctx.strokeStyle=`rgba(160,220,255,${alpha})`; ctx.stroke(); }
+function text(str,x,y){ ctx.font = `${12*DPR}px ui-monospace,monospace`; ctx.fillStyle='rgba(200,230,255,.7)'; ctx.fillText(str,x,y); }
+function map(v,a,b,c,d){ return (v-a)*(d-c)/(b-a)+c; }
+
+// Base engines: ring, particle field, node graph, coil/rlc, spiral, shield, mimic, photon
+function engineRing(opts){ const {cx,cy,R,n,phase,colors}=opts; for(let i=0;i<n;i++){ const a = phase + i*2*Math.PI/n; const x=cx+Math.cos(a)*R; const y=cy+Math.sin(a)*R; dot(x,y, 2 + Math.sin(t*0.002 + i*0.3)*1.6, 0.9); } }
+function engineParticles(opts){ const {count,flow}=opts; for(let i=0;i<count;i++){ const ang = (i/count)*Math.PI*2 + t*0.0005*flow; const r = 40*DPR + ((i%7)/7)*(Math.min(C.width,C.height)/2)*SCALE; const x=C.width/2 + Math.cos(ang)*r; const y=C.height/2 + Math.sin(ang)*r; dot(x,y,1.1,0.9); } }
+function engineNodes(opts){ const {vertices,connect} = opts; const cx=C.width/2, cy=C.height/2, r=Math.min(cx,cy)*0.6*SCALE; const pts=[]; for(let i=0;i<vertices;i++){ const a = i*2*Math.PI/vertices + t*0.0002*(i%3-1); const x=cx+Math.cos(a)*r; const y=cy+Math.sin(a)*r; pts.push([x,y]); dot(x,y,2,0.95); }
+  if(connect){ for(let i=0;i<vertices;i++){ const a=pts[i], b=pts[(i+connect)%vertices]; line(a[0],a[1],b[0],b[1],0.8,0.15); } }
+}
+function engineCoil(opts){ const cx=C.width/2, cy=C.height/2; const turns=opts.turns||8; for(let i=0;i<turns;i++){ const x = cx + (i-turns/2)*12*SCALE*DPR; for(let y=cy-200*DPR;y<=cy+200*DPR;y+=6*SCALE*DPR){ const off = Math.sin((y*0.02 + t*0.001*i))*6*SCALE*DPR; dot(x+off,y,0.8,0.8); } } }
+function engineSpiral(opts){ const cx=C.width/2, cy=C.height/2; const N=opts.N||800; for(let i=0;i<N;i++){ const r = 2 + i*0.3*SCALE; const a = 0.1*i + t*0.0008*opts.spin; const x = cx + Math.cos(a)*r*DPR; const y = cy + Math.sin(a)*r*DPR; dot(x,y,0.9,0.85); } }
+function engineShield(opts){ const cx=C.width/2, cy=C.height/2; const R=Math.min(cx,cy)*0.6*SCALE; for(let s=0;s<12;s++){ const rr = R*(0.6 + 0.4*Math.sin(t*0.001 + s)); ctx.beginPath(); ctx.arc(cx,cy,rr,0,Math.PI*2); ctx.lineWidth = (1.2 - s*0.08)*DPR; ctx.strokeStyle = `rgba(140,255,200,${0.12 + s*0.02})`; ctx.stroke(); } }
+function enginePhoton(opts){ const cx=C.width/2, cy=C.height/2; const w=C.width, h=C.height; for(let x=0;x<w;x+=8){ for(let y=0;y<h;y+=8){ const d = Math.hypot(x-cx + Math.sin(t*0.002)*40, y-cy); const v = Math.sin(d*0.04 - t*0.002*opts.speed); if(v>0.7) ctx.fillStyle='rgba(180,240,255,0.12)'; else ctx.fillStyle='rgba(120,200,255,0.02)'; ctx.fillRect(x,y,8,8); } } }
+
+// --- Generate 100 animation configs (names, short desc, engine + params) ---
+const ANIMS = [];
+const PREFIXES = ['Echo','Void','Root','Circuit','Phantom','Mimic','Compact','Aeon','Supra','Echostem','Catalytic','NoHost'];
+const BASES = ['Ring','Field','Shield','Flow','Nodes','Coil','Photon','Spiral','Filament','FacePoly'];
+for(let i=0;i<100;i++){
+  const p = PREFIXES[i % PREFIXES.length]; const b = BASES[i % BASES.length];
+  const id = `${p}-${b}-${i}`;
+  const name = `${p} ${b} ${i+1}`;
+  const desc = `${ESOTERIM.terms[i % ESOTERIM.terms.length]} motif — param set ${i}`;
+  // decide engine type
+  const mode = ['ring','particles','nodes','coil','spiral','shield','photon'][i % 7];
+  const params = { cx:0, cy:0 };
+  if(mode==='ring') params.engine='ring', params.R=120 + (i%10)*6, params.n=6 + (i%24);
+  if(mode==='particles') params.engine='particles', params.count=40 + (i%300), params.flow=1 + (i%6);
+  if(mode==='nodes') params.engine='nodes', params.vertices=5 + (i%14), params.connect=1 + (i%4);
+  if(mode==='coil') params.engine='coil', params.turns=4 + (i%14);
+  if(mode==='spiral') params.engine='spiral', params.N=200 + (i%1200), params.spin=1 + (i%6);
+  if(mode==='shield') params.engine='shield';
+  if(mode==='photon') params.engine='photon', params.speed=1 + (i%4)*0.4;
+  ANIMS.push({id,name,desc,params});
+}
+
+// populate left list
+const animList = document.getElementById('animList'); ANIMS.forEach((a,i)=>{
+  const div = document.createElement('div'); div.className='item'; div.innerHTML = `<div style="width:58px"><div class="badge">${a.id.split('-')[0]}</div></div><div><div style="font-weight:600">${a.name}</div><div style="font-size:12px;color:var(--muted)">${a.desc}</div></div>`; div.onclick = ()=>selectAnim(i); animList.appendChild(div);
+});
+let curIndex=0; let cur=ANIMS[0]; function selectAnim(i){ curIndex=i; cur=ANIMS[i]; document.getElementById('status').textContent = cur.name; }
+selectAnim(0);
+
+// main draw loop
+function loop(now){ if(!playing) return; const dt = now - last; last = now; t += dt * SPEED; // scaled time
+  clear(0.08);
+  const cx=C.width/2, cy=C.height/2;
+  const p = cur.params; if(p.engine==='ring') engineRing({cx,cy,R:p.R*DPR,n:p.n,phase:t*0.0006});
+  if(p.engine==='particles') engineParticles({count:p.count,flow:p.flow});
+  if(p.engine==='nodes') engineNodes({vertices:p.vertices,connect:p.connect});
+  if(p.engine==='coil') engineCoil({turns:p.turns});
+  if(p.engine==='spiral') engineSpiral({N:p.N,spin:p.spin});
+  if(p.engine==='shield') engineShield({});
+  if(p.engine==='photon') enginePhoton({speed:p.speed});
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// Expose quick keyboard controls
+window.addEventListener('keydown',(e)=>{ if(e.key===' ') playing=!playing; if(e.key==='ArrowRight') selectAnim((curIndex+1)%ANIMS.length); if(e.key==='ArrowLeft') selectAnim((curIndex-1+ANIMS.length)%ANIMS.length); });
+
+// wire sliders to visual intensity
+speedEl.addEventListener('input',()=>{ SPEED=parseFloat(speedEl.value); });
+densEl.addEventListener('input',()=>{ DENS=parseInt(densEl.value); });
+scaleEl.addEventListener('input',()=>{ SCALE=parseFloat(scaleEl.value); });
+
+// initial resize
+setTimeout(()=>{ resize(); },100);
+</script>
+</body>
+</html>

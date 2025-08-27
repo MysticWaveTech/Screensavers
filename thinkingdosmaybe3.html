@@ -1,0 +1,263 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Photon Mass Fields — 16</title>
+  <style>
+    body {
+      margin: 0;
+      background: black;
+      overflow: hidden;
+      color: white;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas {
+      display: block;
+      background: radial-gradient(circle at center, #111 0%, #000 100%);
+    }
+    #label {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-size: 14px;
+      color: #ffddaa;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="field"></canvas>
+  <div id="label">Photon Mass Field 1 / 16</div>
+<div style="position:absolute; bottom:20px; left:50%; transform:translateX(-50%); display:flex; gap:20px;">
+  <button id="prevBtn" style="padding:10px 20px; font-size:16px;">Previous Field</button>
+  <button id="nextBtn" style="padding:10px 20px; font-size:16px;">Next Field</button>
+</div>
+
+<script>
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const label = document.getElementById('label');
+
+  prevBtn.addEventListener('click', () => {
+    current = (current - 1 + animations.length) % animations.length;
+    label.innerText = `Photon Mass Field ${current + 1} / ${animations.length}`;
+  });
+
+  nextBtn.addEventListener('click', () => {
+    current = (current + 1) % animations.length;
+    label.innerText = `Photon Mass Field ${current + 1} / ${animations.length}`;
+  });
+</script>
+
+  <script>
+    const canvas = document.getElementById('field');
+    const ctx = canvas.getContext('2d');
+    let w, h;
+    function resize() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Utility: draw node
+    function drawNode(x, y, positive, t) {
+      ctx.beginPath();
+      ctx.arc(x, y, 8 + (positive ? Math.sin(t*0.005)*2 : 0), 0, Math.PI*2);
+      if (positive) {
+        const grad = ctx.createRadialGradient(x,y,2, x,y,12);
+        grad.addColorStop(0, "rgba(255,200,150,1)");
+        grad.addColorStop(1, "rgba(255,150,50,0)");
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = "orange";
+      } else {
+        ctx.strokeStyle = `rgba(150,200,255,${0.3+0.7*Math.sin(t*0.01)})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // Animations
+    const animations = [
+      // 1. Ring
+      function(t) {
+        const R = Math.min(w,h)/3;
+        for (let i=0;i<32;i++) {
+          const angle = (i/32)*Math.PI*2 + t*0.001;
+          const x = w/2 + Math.cos(angle)*R;
+          const y = h/2 + Math.sin(angle)*R;
+          drawNode(x,y,i%2===0,t);
+        }
+      },
+      // 2. Spiral
+      function(t) {
+        for (let i=0;i<50;i++) {
+          const a = i*0.3 + t*0.001;
+          const r = i*10;
+          const x = w/2 + Math.cos(a)*r;
+          const y = h/2 + Math.sin(a)*r;
+          drawNode(x,y,i%3!==0,t);
+        }
+      },
+      // 3. Grid
+      function(t) {
+        for (let x=100;x<w;x+=100){
+          for (let y=100;y<h;y+=100){
+            const pos = ((x+y+t*0.05)%200<100);
+            drawNode(x,y,pos,t);
+          }
+        }
+      },
+      // 4. Wave
+      function(t) {
+        for (let x=0;x<w;x+=40){
+          const y = h/2 + Math.sin(x*0.05+t*0.01)*100;
+          drawNode(x,y,(x/40)%2===0,t);
+        }
+      },
+      // 5. Vortex
+      function(t) {
+        for (let i=0;i<60;i++){
+          const a = i*0.2 + t*0.005;
+          const r = 5*i;
+          const x = w/2 + Math.cos(a)*r;
+          const y = h/2 + Math.sin(a)*r;
+          drawNode(x,y,i%4!==0,t);
+        }
+      },
+      // 6. Dual Helix
+      function(t) {
+        for (let i=0;i<50;i++){
+          const x = w/2 + Math.sin(i*0.2+t*0.01)*200;
+          const y = i*20 % h;
+          drawNode(x,y,i%2===0,t);
+          drawNode(w-x,y,i%2!==0,t);
+        }
+      },
+      // 7. Pulsing Circle
+      function(t){
+        const R = 100 + 50*Math.sin(t*0.005);
+        for (let i=0;i<24;i++){
+          const a = i*Math.PI*2/24;
+          const x = w/2 + Math.cos(a)*R;
+          const y = h/2 + Math.sin(a)*R;
+          drawNode(x,y,i%2===0,t);
+        }
+      },
+      // 8. Lissajous
+      function(t){
+        for (let i=0;i<60;i++){
+          const x = w/2 + Math.sin(i*0.2+t*0.01)*300;
+          const y = h/2 + Math.sin(i*0.15+t*0.008)*200;
+          drawNode(x,y,i%3===0,t);
+        }
+      },
+      // 9. Ripples
+      function(t){
+        for (let r=50;r<Math.min(w,h)/2;r+=50){
+          for (let i=0;i<20;i++){
+            const a = i*Math.PI*2/20 + t*0.002;
+            const x = w/2 + Math.cos(a)*r;
+            const y = h/2 + Math.sin(a)*r;
+            drawNode(x,y,(i+r/50)%2===0,t);
+          }
+        }
+      },
+      // 10. Random scatter
+      function(t){
+        for (let i=0;i<100;i++){
+          const x = (i*137 + t*0.3)%w;
+          const y = (i*251 + t*0.2)%h;
+          drawNode(x,y,i%5!==0,t);
+        }
+      },
+      // 11. Coil Loop
+      function(t){
+        for (let i=0;i<80;i++){
+          const x = w/2 + Math.sin(i*0.2+t*0.02)*150;
+          const y = h/2 + (i-40)*10;
+          drawNode(x,y,i%2===0,t);
+        }
+      },
+      // 12. Interference Mesh
+      function(t){
+        for (let x=50;x<w;x+=80){
+          for (let y=50;y<h;y+=80){
+            const pos = Math.sin((x+y+t*0.5)*0.01)>0;
+            drawNode(x,y,pos,t);
+          }
+        }
+      },
+      // 13. Expanding Burst
+      function(t){
+        for (let i=0;i<40;i++){
+          const r = (t*0.1 + i*20)%Math.min(w,h)/2;
+          const a = i*0.5;
+          const x = w/2 + Math.cos(a)*r;
+          const y = h/2 + Math.sin(a)*r;
+          drawNode(x,y,i%2===0,t);
+        }
+      },
+      // 14. Orbit pairs
+      function(t){
+        for (let i=0;i<12;i++){
+          const a = i*Math.PI*2/12 + t*0.002;
+          const R = 200;
+          const x = w/2 + Math.cos(a)*R;
+          const y = h/2 + Math.sin(a)*R;
+          drawNode(x,y,true,t);
+          drawNode(w-x,y,false,t);
+        }
+      },
+      // 15. Shadow stretch
+      function(t){
+        for (let i=0;i<30;i++){
+          const x = (i*100+t*0.3)%w;
+          const y = h/2 + Math.sin(i+t*0.01)*150;
+          drawNode(x,y,i%2===0,t);
+          ctx.beginPath();
+          ctx.moveTo(x,y);
+          ctx.lineTo(x,y+50);
+          ctx.strokeStyle="rgba(255,100,50,0.2)";
+          ctx.stroke();
+        }
+      },
+      // 16. Central Pulse
+      function(t){
+        for (let i=0;i<40;i++){
+          const a = i*Math.PI*2/40;
+          const R = 50 + (t*0.1 % 200);
+          const x = w/2 + Math.cos(a)*R;
+          const y = h/2 + Math.sin(a)*R;
+          drawNode(x,y,i%3===0,t);
+        }
+      }
+    ];
+
+    let current = 0;
+    function loop(t){
+      ctx.clearRect(0,0,w,h);
+      animations[current](t);
+      requestAnimationFrame(loop);
+    }
+    loop(0);
+
+    window.addEventListener('keydown', e=>{
+      if (e.key==="ArrowRight") {
+        current=(current+1)%animations.length;
+      } else if (e.key==="ArrowLeft") {
+        current=(current-1+animations.length)%animations.length;
+      }
+      document.getElementById("label").innerText =
+        "Photon Mass Field "+(current+1)+" / "+animations.length;
+    });
+  </script>
+</body>
+</html>

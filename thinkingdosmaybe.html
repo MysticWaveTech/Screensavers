@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SpinRing + PhotonSynth Lab — 24 Animations</title>
+  <style>
+    :root{
+      --bg: #0b0f14;
+      --panel:#0f1620;
+      --ink:#d7e3ff;
+      --muted:#7f9ab2;
+      --accent:#64d3ff;
+      --accent2:#ff7aa2;
+      --ok:#6ee7a2;
+      --warn:#ffd166;
+      --card:#111926;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background: radial-gradient(1200px 800px at 70% -20%, #142132, var(--bg));
+      color:var(--ink); font:500 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial;
+      letter-spacing:.2px;
+    }
+    .app{display:grid; grid-template-columns:320px 1fr; gap:12px; height:100%;}
+    aside{background:linear-gradient(180deg,#121a26,#0c121b); border-right:1px solid #1c2a3a; padding:14px; overflow:auto}
+    main{display:grid; grid-template-rows:auto 1fr; gap:10px; padding:14px}
+    h1{font-size:18px; font-weight:700; margin:0 0 10px; letter-spacing:.4px}
+    .sub{color:var(--muted); font-size:12px; margin-top:-6px;}
+
+    .ctrl{display:grid; grid-template-columns:1fr 1fr; gap:8px; background:var(--panel); padding:10px; border:1px solid #1a2738; border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .ctrl label{display:flex; flex-direction:column; gap:6px; font-size:12px; color:var(--muted)}
+    .ctrl input[type="range"], .ctrl select{
+      width:100%; appearance:none; height:36px; border-radius:12px; padding:6px 10px; border:1px solid #223349; background:#0d1521; color:var(--ink);
+    }
+    .ctrl .row{grid-column:1/-1; display:flex; gap:8px}
+    .btn{cursor:pointer; border:1px solid #223349; background:#0d1521; color:var(--ink); padding:10px 12px; border-radius:12px; transition:transform .06s ease, box-shadow .2s ease}
+    .btn:hover{box-shadow:0 10px 24px rgba(100,211,255,.12)}
+    .btn:active{transform:translateY(1px)}
+
+    .list{display:grid; gap:6px; margin-top:10px}
+    .item{display:flex; gap:8px; align-items:center; padding:8px; border-radius:12px; background:var(--card); border:1px solid #182433; cursor:pointer}
+    .item:hover{border-color:#24415c}
+    .item.active{outline:2px solid var(--accent)}
+    .badge{font-size:10px; padding:2px 6px; border-radius:999px; color:#02141d; background:var(--accent)}
+    .desc{color:var(--muted); font-size:12px}
+
+    .stage{position:relative; background:radial-gradient(900px 500px at 30% -10%, #0d1724, #091017); border:1px solid #1a2738; border-radius:20px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.02), 0 20px 40px rgba(0,0,0,.35); overflow:hidden}
+    canvas{width:100%; height:100%; display:block}
+    .watermark{position:absolute; inset:auto 12px 10px auto; font-size:11px; color:#8bb8d3; opacity:.7}
+    .meter{position:absolute; inset:12px 12px auto auto; font-size:11px; color:#b7d7ee; opacity:.9; text-align:right}
+
+    .footer{display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:12px}
+    .link{color:var(--accent)}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <h1>SpinRing + PhotonSynth Lab</h1>
+      <div class="sub">24 themed animations — rings, electronics, and photon-mass synth waves. Tap to switch.</div>
+
+      <div class="list" id="animList"></div>
+    </aside>
+
+    <main>
+      <div class="ctrl">
+        <label>Animation
+          <select id="animSelect"></select>
+        </label>
+        <label>Speed (<span id="speedVal">1.00</span>x)
+          <input id="speed" type="range" min="0.1" max="3" step="0.01" value="1" />
+        </label>
+        <label>Density (<span id="densVal">64</span>)
+          <input id="density" type="range" min="8" max="512" step="1" value="64" />
+        </label>
+        <label>Scale (<span id="scaleVal">1.00</span>)
+          <input id="scale" type="range" min="0.25" max="2" step="0.01" value="1" />
+        </label>
+        <div class="row">
+          <button class="btn" id="pauseBtn">Pause</button>
+          <button class="btn" id="resumeBtn">Resume</button>
+          <button class="btn" id="randomBtn">Shuffle</button>
+          <button class="btn" id="screenshotBtn">Screenshot</button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <canvas id="c"></canvas>
+        <div class="meter" id="meter">FPS: --</div>
+        <div class="watermark">SR+PS Lab · v1.0</div>
+      </div>
+
+      <div class="footer">
+        <div>Use density+scale to push complexity. Some modes show electronics motifs: coils, capacitors, RLC, PWM, field lines.</div>
+        <div>Made for quick judging. <span class="link">No libs, single file.</span></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+  // ===== Utility =====
+  const C = document.getElementById('c');
+  const CTX = C.getContext('2d');
+  const DPR = Math.max(1, devicePixelRatio || 1);
+  function resize(){
+    const rect = C.parentElement.getBoundingClientRect();
+    C.width = Math.floor(rect.width * DPR);
+    C.height = Math.floor((window.innerHeight - 160) * DPR);
+    C.style.width = rect.width + 'px';
+    C.style.height = Math.floor((window.innerHeight - 160)) + 'px';
+  }
+  window.addEventListener('resize', resize, {passive:true}); resize();
+
+  // Controls
+  const speedEl = document.getElementById('speed');
+  const densityEl = document.getElementById('density');
+  const scaleEl = document.getElementById('scale');
+  const animSelect = document.getElementById('animSelect');
+  const speedVal = document.getElementById('speedVal');
+  const densVal = document.getElementById('densVal');
+  const scaleVal = document.getElementById('scaleVal');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resumeBtn = document.getElementById('resumeBtn');
+  const randomBtn = document.getElementById('randomBtn');
+  const screenshotBtn = document.getElementById('screenshotBtn');
+  const meterEl = document.getElementById('meter');
+
+  let SPEED = parseFloat(speedEl.value);
+  let DENS = parseInt(densityEl.value);
+  let SCALE = parseFloat(scaleEl.value);
+
+  speedEl.oninput = () => { SPEED = parseFloat(speedEl.value); speedVal.textContent = SPEED.toFixed(2); };
+  densityEl.oninput = () => { DENS = parseInt(densityEl.value); densVal.textContent = DENS; };
+  scaleEl.oninput = () => { SCALE = parseFloat(scaleEl.value); scaleVal.textContent = SCALE.toFixed(2); };
+
+  pauseBtn.onclick = () => playing=false;
+  resumeBtn.onclick = () => { last=performance.now(); playing=true; raf(); };
+  randomBtn.onclick = () => { selectAnim(Math.floor(Math.random()*ANIMS.length)); };
+  screenshotBtn.onclick = () => {
+    const url = C.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url; a.download = (current?.name||'frame') + '.png'; a.click();
+  };
+
+  // ===== Anim Catalog (24) =====
+  const ANIMS = [
+    {id:'ring-spin', name:'Spin Ring — classic', badge:'ring', desc:'Balls spinning around a ring with precession.', draw: ringSpin},
+    {id:'ring-precess', name:'Spin Ring — precess', badge:'ring', desc:'Dual-ring with slow precession drift.', draw: ringPrecess},
+    {id:'ring-helix', name:'Helix Ring', badge:'ring', desc:'3D helix illusion using phase offsets.', draw: ringHelix},
+    {id:'ring-collider', name:'Node Collider', badge:'graph', desc:'Nodes on a ring colliding under spring constraints.', draw: nodeCollider},
+
+    {id:'photon-synth-1', name:'Photon Synth — wave packet', badge:'photon', desc:'Gaussian packet with group vs phase velocity.', draw: photonPacket},
+    {id:'photon-synth-2', name:'Photon Synth — interference', badge:'photon', desc:'Two-source interference lattice (Young-ish).', draw: photonInterference},
+    {id:'photon-synth-3', name:'Photon Synth — chirality flip', badge:'photon', desc:'Spin-chirality handoff via rotating basis.', draw: chiralityFlip},
+
+    {id:'elec-coil', name:'Coil Field Lines', badge:'electro', desc:'Solenoid cross-section with pulsing field lines.', draw: coilField},
+    {id:'elec-cap', name:'Capacitor Charge Curve', badge:'electro', desc:'RC charge/discharge curve with particles.', draw: capacitorCurve},
+    {id:'elec-rlc', name:'RLC Ringdown', badge:'electro', desc:'Under/critical/over damping sweep.', draw: rlcRingdown},
+    {id:'elec-pwm', name:'PWM Duty Ladder', badge:'electro', desc:'Pulse-width modulation bars + spectrum hint.', draw: pwmLadder},
+
+    {id:'torus-dots', name:'Torus Dots', badge:'geo', desc:'Dots orbiting a torus illusion (param sweep).', draw: torusDots},
+    {id:'lissajous', name:'Lissajous Bloom', badge:'geo', desc:'XY harmonics draw flowers in phase space.', draw: lissajous},
+    {id:'epitrochoid', name:'Epitrochoid Spinner', badge:'geo', desc:'Spirograph-style epitrochoid trails.', draw: epitrochoid},
+
+    {id:'porsche-thrust', name:'Porsche Thrust Box', badge:'auto', desc:'Acceleration box with g-force vector + blur.', draw: porscheThrust},
+    {id:'recursion-box', name:'Recursion Box', badge:'auto', desc:'Self-similar boxes fold with velocity add.', draw: recursionBox},
+
+    {id:'field-lines', name:'Echoform Field Ripple', badge:'field', desc:'Radial echo ripples with predator-mitigating nodes.', draw: fieldRipple},
+    {id:'mimic-shimmer', name:'Mimicry Shimmer', badge:'field', desc:'Phase-matching shimmer that dodges lock-on.', draw: mimicShimmer},
+    {id:'compact-shield', name:'Compact Shield', badge:'field', desc:'Adaptive settling shield with root spikes.', draw: compactShield},
+
+    {id:'star-nodes', name:'Node-Face Poly', badge:'graph', desc:'N-faced star polygon morph + face graph.', draw: nodeFacePoly},
+    {id:'spiral-flow', name:'Spiral Flow', badge:'flow', desc:'Golden-ish spiral particle advection.', draw: spiralFlow},
+    {id:'plasma-filament', name:'Plasma Filaments', badge:'flow', desc:'Field-driven filaments that branch & heal.', draw: plasmaFilament},
+    {id:'noise-orbit', name:'Perlin Orbit', badge:'flow', desc:'Particles orbit a noise-distorted attractor.', draw: perlinOrbit}
+  ];
+
+  // UI list
+  const animList = document.getElementById('animList');
+  const mk = (tag, cls, text) => { const el = document.createElement(tag); if(cls) el.className = cls; if(text) el.textContent = text; return el; };
+  ANIMS.forEach((a, i) => {
+    const row = mk('div','item');
+    const badge = mk('span','badge', a.badge);
+    const title = mk('div',null,a.name);
+    const sub = mk('div','desc', a.desc);
+    const col = mk('div'); col.append(title, sub);
+    row.append(badge, col);
+    row.onclick = () => selectAnim(i);
+    animList.append(row);
+  });
+
+  // Select dropdown
+  ANIMS.forEach((a,i)=>{ const opt=document.createElement('option'); opt.value=i; opt.textContent=a.name; animSelect.append(opt); });
+  animSelect.onchange = () => selectAnim(parseInt(animSelect.value));
+
+  let current = null, playing = true, last = performance.now(), fpsAvg = 60;
+  function selectAnim(i){
+    const rows = animList.querySelectorAll('.item');
+    rows.forEach(r=>r.classList.remove('active'));
+    rows[i]?.classList.add('active');
+    animSelect.value = i;
+    current = ANIMS[i];
+    // reset state counters that some anims share
+    t = 0; seeds = []; particles = [];
+  }
+
+  // ===== Shared scratch =====
+  let t = 0; // time
+  let seeds = [];
+  let particles = [];
+
+  // ===== Draw Helpers =====
+  function clear(alpha=0.15){ // motion blur
+    CTX.save();
+    CTX.globalCompositeOperation = 'source-over';
+    CTX.fillStyle = `rgba(9,16,23,${alpha})`;
+    CTX.fillRect(0,0,C.width,C.height);
+    CTX.restore();
+  }
+  function line(x1,y1,x2,y2,w=1, col='rgba(180,220,255,.9)'){
+    CTX.beginPath(); CTX.moveTo(x1,y1); CTX.lineTo(x2,y2); CTX.lineWidth=w; CTX.strokeStyle=col; CTX.stroke();
+  }
+  function dot(x,y,r=2, col='rgba(100,211,255,.95)'){
+    CTX.beginPath(); CTX.arc(x,y,r,0,Math.PI*2); CTX.fillStyle=col; CTX.fill();
+  }
+  function text(str,x,y,size=12,col='rgba(200,230,255,.6)'){
+    CTX.font = `${size*DPR}px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+    CTX.fillStyle=col; CTX.fillText(str,x,y);
+  }
+  function map(n,a,b,c,d){ return (n-a)*(d-c)/(b-a)+c; }
+  function hsla(h,s,l,a){ return `hsla(${h},${s}%,${l}%,${a})`; }
+
+  // ===== Anim Implementations =====
+  function ringSpin(dt){
+    clear(.2);
+    const cx=C.width/2, cy=C.height/2; const R=Math.min(cx,cy)*0.7*SCALE;
+    const n=Math.max(6, Math.floor(DENS/4));
+    for(let i=0;i<n;i++){
+      const a = t*0.001*SPEED + i*2*Math.PI/n;
+      const x=cx+Math.cos(a)*R, y=cy+Math.sin(a)*R;
+      dot(x,y, 3 + 2*Math.sin(a*3), hsla((i*360/n+t*0.05)%360, 80, 60, .95));
+    }
+    line(cx-R,cy,cx+R,cy,1,'rgba(100,150,200,.15)');
+  }
+
+  function ringPrecess(dt){
+    clear(.1);
+    const cx=C.width/2, cy=C.height/2; const R=Math.min(cx,cy)*0.6*SCALE;
+    const n=Math.max(8, Math.floor(DENS/3));
+    const pre = Math.sin(t*0.0004*SPEED)*0.8;
+    for(let k=0;k<2;k++){
+      for(let i=0;i<n;i++){
+        const a = t*0.001*SPEED*(k?1:-1) + i*2*Math.PI/n + pre*k;
+        const r = R*(k?1:0.7);
+        const x=cx+Math.cos(a)*r, y=cy+Math.sin(a)*r;
+        dot(x,y, 2.5, hsla((i*360/n + k*120 + t*0.03)%360, 70, 60, .9));
+      }
+    }
+  }
+
+  function ringHelix(dt){
+    clear(.12);
+    const cx=C.width/2, cy=C.height/2; const R=Math.min(cx,cy)*0.55*SCALE;
+    const n=Math.max(12, Math.floor(DENS/2));
+    for(let i=0;i<n;i++){
+      const a = i*2*Math.PI/n + t*0.001*SPEED;
+      const z = Math.sin(i*0.3 + t*0.002*SPEED);
+      const r = R*(0.7+0.3*z);
+      const x=cx+Math.cos(a)*r, y=cy+Math.sin(a)*r;
+      dot(x,y, 1.5+2.5*(z*0.5+0.5), hsla((i*8 + t*0.05)%360,80,60,.9));
+    }
+  }
+
+  function nodeCollider(dt){
+    clear(.08);
+    const cx=C.width/2, cy=C.height/2; const R=Math.min(cx,cy)*0.6*SCALE;
+    const n=Math.max(6, Math.floor(DENS/8));
+    if(seeds.length!==n){ seeds = Array.from({length:n}, (_,i)=>({a:i*2*Math.PI/n, v:0})); }
+    for(const s of seeds){ s.v += (Math.random()-0.5)*0.001*SPEED; s.v*=0.98; s.a = (s.a + s.v + 2*Math.PI)%(2*Math.PI);} 
+    for(let i=0;i<n;i++){
+      const a = seeds[i].a; const x=cx+Math.cos(a)*R, y=cy+Math.sin(a)*R; dot(x,y,3,'rgba(120,210,255,.95)');
+      const j=(i+1)%n; const a2 = seeds[j].a; const x2=cx+Math.cos(a2)*R, y2=cy+Math.sin(a2)*R; line(x,y,x2,y2,.7,'rgba(120,210,255,.3)');
+    }
+  }
+
+  // Photon Synth: wave packet
+  function photonPacket(dt){
+    clear(.06);
+    const w=C.width, h=C.height; const N=Math.max(80, DENS*4);
+    const k = 0.03*SPEED, vg = 0.12*SPEED, vp = 0.5*SPEED;
+    for(let y=0;y<h;y+=h/3){
+      for(let i=0;i<N;i++){
+        const x=i*w/N; const carrier=Math.sin((x*vp + t*0.8)*k*30);
+        const envelope=Math.exp(-Math.pow((x - (t*vg)%w - w/3)/ (120*SCALE), 2));
+        const amp = carrier*envelope;
+        const yy = y + h/6 + amp*60*SCALE;
+        dot(x, yy, 1.2, 'rgba(140,220,255,.9)');
+      }
+    }
+    text('group vs phase (packet drift)', 16*DPR, 24*DPR);
+  }
+
+  function photonInterference(dt){
+    clear(.12);
+    const w=C.width, h=C.height; const cx=w/2, cy=h/2; const s=120*SCALE;
+    const srcs = [[cx-180*SCALE, cy],[cx+180*SCALE, cy]];
+    for(let x=0;x<w;x+=4){
+      for(let y=0;y<h;y+=4){
+        const r1 = Math.hypot(x-srcs[0][0], y-srcs[0][1]);
+        const r2 = Math.hypot(x-srcs[1][0], y-srcs[1][1]);
+        const phase = Math.sin((r1-r2)*0.05 + t*0.003*SPEED);
+        const a = (phase*0.5+0.5)*0.9; // intensity
+        CTX.fillStyle = `rgba(120,200,255,${a*0.25})`;
+        CTX.fillRect(x,y,4,4);
+      }
+    }
+    srcs.forEach(p=>dot(p[0],p[1],6,'rgba(255,255,255,.9)'));
+  }
+
+  function chiralityFlip(dt){
+    clear(.1);
+    const cx=C.width/2, cy=C.height/2; const R=Math.min(cx,cy)*0.55*SCALE;
+    const n=Math.max(24, DENS);
+    for(let i=0;i<n;i++){
+      const handed = Math.sign(Math.sin(t*0.0006*SPEED));
+      const a = i*2*Math.PI/n + handed * t*0.0012*SPEED;
+      const r = R*(0.7+0.3*Math.sin(i*0.2+t*0.002*SPEED));
+      const x=cx+Math.cos(a)*r, y=cy+Math.sin(a)*r;
+      dot(x,y,1.8, handed>0? 'rgba(100,220,200,.95)' : 'rgba(220,120,200,.95)');
+    }
+    text('chirality flips with time base', 16*DPR, 24*DPR);
+  }
+
+  // Electronics-themed
+  function coilField(dt){
+    clear(.08);
+    const w=C.width, h=C.height; const cx=w/2, cy=h/2; const turns=Math.max(6, Math.floor(DENS/6));
+    for(let i=-turns;i<=turns;i++){
+      const x=cx + i*12*SCALE; const a = Math.sin((i*0.5+t*0.01*SPEED));
+      for(let y=cy-160*SCALE; y<=cy+160*SCALE; y+=6){
+        const off = Math.sin((y*0.05+t*0.01*SPEED)+i*0.4)*20*SCALE*a;
+        dot(x+off, y, .9, 'rgba(150,210,255,.7)');
+      }
+    }
+    text('solenoid cross-section (qualitative)', 16*DPR, 24*DPR);
+  }
+
+  function capacitorCurve(dt){
+    clear(.06);
+    const w=C.width, h=C.height; const T= 2000 / SPEED; // ms
+    const tau = 0.6 + 0.3*Math.sin(t*0.0005);
+    const t0 = (t%T)/T; // 0..1
+    const f = (x)=> 1 - Math.exp(-x/tau);
+    const N = 200;
+    // axes
+    line(40*DPR, h-40*DPR, w-20*DPR, h-40*DPR, 1, 'rgba(200,220,255,.2)');
+    line(40*DPR, h-40*DPR, 40*DPR, 40*DPR, 1, 'rgba(200,220,255,.2)');
+    for(let i=0;i<=N;i++){
+      const x=i/N; const y=f(x);
+      const X = map(x,0,1, 60*DPR, w-40*DPR);
+      const Y = map(y,0,1, h-60*DPR, 60*DPR);
+      dot(X,Y, 1.6, 'rgba(120,210,255,.9)');
+    }
+    text('RC charge curve (qualitative)', 16*DPR, 24*DPR);
+  }
+
+  function rlcRingdown(dt){
+    clear(.08);
+    const w=C.width, h=C.height; const modes = [0.2, 0.7, 1.2];
+    for(let m=0;m<modes.length;m++){
+      const zeta = modes[m];
+      for(let i=0;i<w;i+=2){
+        const x=i/w; const tloc = (x*8 + t*0.002*SPEED);
+        const y = Math.exp(-zeta*tloc) * Math.cos(8*tloc*Math.sqrt(Math.max(0,1-zeta*zeta)));
+        const X=i; const Y = map(y,-1,1, h-80*DPR, 80*DPR) - m*40*DPR;
+        dot(X,Y, 1.2, 'rgba(150,220,255,.9)');
+      }
+    }
+    text('RLC ringdown: under/crit/over', 16*DPR, 24*DPR);
+  }
+
+  function pwmLadder(dt){
+    clear(.05);
+    const w=C.width, h=C.height; const rows=Math.max(6, Math.floor(DENS/8));
+    for(let r=0;r<rows;r++){
+      const duty = (r+1)/rows * 0.95;
+      const period = 60 + r*14;
+      for(let x=0;x<w;x+=period){
+        const on = period*duty; CTX.fillStyle='rgba(120,210,255,.85)';
+        CTX.fillRect(x, 40*DPR + r* ( (h-100*DPR)/rows ), on, 8*DPR);
+      }
+    }
+    text('PWM duty ladder (bars)', 16*DPR, 24*DPR);
+  }
+
+  // Geometry
+  function torusDots(dt){
+    clear(.1);
+    const cx=C.width/2, cy=C.height/2; const n=Math.max(100, DENS*4);
+    for(let i=0;i<n;i++){
+      const a = i*0.07 + t*0.001*SPEED;
+      const b = i*0.013 + t*0.0007*SPEED;
+      const R = Math.min(cx,cy)*0.45*SCALE;
+      const r = R*0.35 + Math.sin(b)*R*0.2;
+      const x = cx + Math.cos(a)*(R + Math.cos(b)*r);
+      const y = cy + Math.sin(a)*(R + Math.sin(b)*r);
+      dot(x,y,1.3, 'rgba(160,220,255,.85)');
+    }
+  }
+
+  function lissajous(dt){
+    clear(.06);
+    const cx=C.width/2, cy=C.height/2; const N= Math.max(500, DENS*8);
+    const Ax = 1 + ((DENS%5)/5); const Ay = 2 + ((DENS%7)/7);
+    for(let i=0;i<N;i++){
+      const a = i/N*Math.PI*2;
+      const x = cx + Math.sin(a*Ax + t*0.0015*SPEED) * 260*SCALE;
+      const y = cy + Math.sin(a*Ay) * 180*SCALE;
+      dot(x,y, 1, 'rgba(170,230,255,.8)');
+    }
+  }
+
+  function epitrochoid(dt){
+    clear(.08);
+    const cx=C.width/2, cy=C.height/2; const N=Math.max(800, DENS*10);
+    const R=180*SCALE, r=40*SCALE, d=100*SCALE;
+    for(let i=0;i<N;i++){
+      const t0 = i*0.02 + t*0.004*SPEED;
+      const x = cx + (R+r)*Math.cos(t0) - d*Math.cos(((R+r)/r)*t0);
+      const y = cy + (R+r)*Math.sin(t0) - d*Math.sin(((R+r)/r)*t0);
+      dot(x,y, 0.9, 'rgba(150,220,255,.8)');
+    }
+  }
+
+  // Auto themes
+  function porscheThrust(dt){
+    clear(.1);
+    const w=C.width, h=C.height; const cx=w/2, cy=h/2;
+    const accel = 0.6 + 0.4*Math.sin(t*0.0015*SPEED);
+    const g = map(accel,0,1, 0.2, 1.4);
+    // speed box
+    CTX.strokeStyle='rgba(120,210,255,.7)'; CTX.lineWidth=2*DPR; CTX.strokeRect(cx-180*DPR, cy-80*DPR, 360*DPR, 160*DPR);
+    // blur streaks
+    for(let i=0;i<200;i++){
+      const a = Math.random()*Math.PI*2; const r = Math.random()*Math.min(cx,cy);
+      const x = cx + Math.cos(a)*r; const y = cy + Math.sin(a)*r;
+      const len = 30 + g*80 + Math.random()*60; line(x,y, x+len, y, .6, 'rgba(160,220,255,.18)');
+    }
+    // g vector
+    line(cx, cy, cx + g*100*DPR, cy, 3*DPR, 'rgba(120,255,180,.8)');
+    text(`approx g: ${g.toFixed(2)}`, cx+110*DPR, cy-6*DPR);
+  }
+
+  function recursionBox(dt){
+    clear(.1);
+    const w=C.width, h=C.height; const cx=w/2, cy=h/2; const n=Math.max(6, Math.floor(DENS/10));
+    for(let i=0;i<n;i++){
+      const s = 300*SCALE * Math.pow(0.86, i*1.02 + 0.6*Math.sin(t*0.0009*SPEED+i*0.3));
+      CTX.strokeStyle = `rgba(150,220,255,${1 - i/n})`; CTX.lineWidth = 2*DPR;
+      CTX.strokeRect(cx-s, cy-s*0.6, 2*s, 1.2*s);
+    }
+  }
+
+  function fieldRipple(dt){
+    clear(.08);
+    const cx=C.width/2, cy=C.height/2; const N=Math.max(200, DENS*4);
+    for(let i=0;i<N;i++){
+      const a = i/N*2*Math.PI; const r = 30*SCALE + 220*SCALE*Math.sin(a*3 + t*0.0012*SPEED);
+      const x = cx + Math.cos(a)*r; const y = cy + Math.sin(a)*r;
+      dot(x,y,1.1, 'rgba(100,210,255,.85)');
+    }
+    // fixed predator-mitigating nodes
+    [0,1,2,3,4,5].forEach(k=>{ const a = k*Math.PI/3; dot(cx+Math.cos(a)*260*SCALE, cy+Math.sin(a)*260*SCALE, 3, 'rgba(120,255,180,.9)'); });
+  }
+
+  function mimicShimmer(dt){
+    clear(.06);
+    const w=C.width, h=C.height; for(let i=0;i<180;i++){
+      const x = Math.random()*w; const y = Math.random()*h; const a = 0.25+0.25*Math.sin((x+y+t*0.8)*0.01*SPEED);
+      dot(x,y, 1.2, `rgba(180,220,255,${a})`);
+    }
+  }
+
+  function compactShield(dt){
+    clear(.12);
+    const cx=C.width/2, cy=C.height/2; const R= Math.min(cx,cy)*0.55*SCALE;
+    for(let k=0;k<10;k++){
+      const r = R * (k+1)/10; CTX.strokeStyle = `rgba(120,210,255,${0.25 - k*0.02})`; CTX.lineWidth = DPR; CTX.beginPath(); CTX.arc(cx,cy,r,0,Math.PI*2); CTX.stroke();
+    }
+    for(let i=0;i<Math.max(6, DENS/8);i++){
+      const a = i*2*Math.PI/(DENS/8) + t*0.0007*SPEED; const len = 50+80*Math.sin(i+t*0.002*SPEED);
+      line(cx,cy, cx+Math.cos(a)*len, cy+Math.sin(a)*len, 1.5, 'rgba(120,255,180,.9)');
+    }
+    text('adaptive settling + roots (viz)', 16*DPR, 24*DPR);
+  }
+
+  function nodeFacePoly(dt){
+    clear(.08);
+    const cx=C.width/2, cy=C.height/2; const n = Math.max(5, Math.floor(DENS/8));
+    const r = 220*SCALE; let prev=null;
+    for(let i=0;i<n;i++){
+      const a = i*2*Math.PI/n + t*0.0006*SPEED;
+      const x=cx+Math.cos(a)*r, y=cy+Math.sin(a)*r; dot(x,y,2.2,'rgba(160,220,255,.95)');
+      if(prev) line(prev.x,prev.y,x,y,1,'rgba(160,220,255,.4)'); prev={x,y};
+    }
+  }
+
+  function spiralFlow(dt){
+    clear(.06);
+    const cx=C.width/2, cy=C.height/2; const N=Math.max(800, DENS*10);
+    for(let i=0;i<N;i++){
+      const r = 2 + i*0.25*SCALE; const a = 0.1*i + t*0.001*SPEED;
+      const x=cx+Math.cos(a)*r, y=cy+Math.sin(a)*r; dot(x,y, 0.8, 'rgba(170,230,255,.8)');
+    }
+  }
+
+  function plasmaFilament(dt){
+    clear(.1);
+    const w=C.width, h=C.height; const cx=w/2, cy=h/2; const N=Math.max(60, DENS/2);
+    if(particles.length!==N){ particles = Array.from({length:N}, ()=>({x:cx, y:cy, vx:Math.random()-0.5, vy:Math.random()-0.5})); }
+    particles.forEach(p=>{
+      const ax = (Math.random()-0.5)*0.2*SPEED; const ay=(Math.random()-0.5)*0.2*SPEED;
+      p.vx=(p.vx+ax)*0.98; p.vy=(p.vy+ay)*0.98; p.x+=p.vx; p.y+=p.vy;
+      dot(p.x, p.y, 1.1, 'rgba(150,220,255,.9)');
+    });
+    for(let i=0;i<particles.length-1;i++){
+      const a=particles[i], b=particles[i+1]; line(a.x,a.y,b.x,b.y, .6, 'rgba(150,220,255,.35)');
+    }
+  }
+
+  // Perlin-like orbit (simple gradient noise)
+  function perlin(x,y){
+    return Math.sin(x*0.01 + 3.1) * Math.sin(y*0.013 + 1.7);
+  }
+  function perlinOrbit(dt){
+    clear(.06);
+    const w=C.width, h=C.height; const cx=w/2, cy=h/2; const N=Math.max(200, DENS*4);
+    for(let i=0;i<N;i++){
+      const ang = i/N*2*Math.PI + t*0.0006*SPEED;
+      const r0 = 220*SCALE; const x=cx+Math.cos(ang)*r0; const y=cy+Math.sin(ang)*r0;
+      const n = perlin(x+t*0.2, y-t*0.15);
+      const r = r0 + n*60*SCALE; dot(cx+Math.cos(ang)*r, cy+Math.sin(ang)*r, 1.1, 'rgba(150,220,255,.85)');
+    }
+  }
+
+  // ===== Main Loop =====
+  function raf(now){
+    if(!playing) return; const dt = now - last; last = now; t += dt;
+    if(current){ current.draw(dt); }
+    // meter
+    const fps = 1000/Math.max(1,dt); fpsAvg = fpsAvg*0.9 + fps*0.1; meterEl.textContent = `FPS: ${fpsAvg.toFixed(0)}`;
+    requestAnimationFrame(raf);
+  }
+
+  // boot
+  selectAnim(0);
+  requestAnimationFrame(raf);
+  </script>
+</body>
+</html>
